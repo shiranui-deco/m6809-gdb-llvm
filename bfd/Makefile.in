@@ -593,6 +593,7 @@ ALL_MACHINES = \
 	cpu-m10300.lo \
 	cpu-m32c.lo \
 	cpu-m32r.lo \
+	cpu-m6809.lo \
 	cpu-m68hc11.lo \
 	cpu-m68hc12.lo \
 	cpu-m68k.lo \
@@ -676,6 +677,7 @@ ALL_MACHINES_CFILES = \
 	cpu-m10300.c \
 	cpu-m32c.c \
 	cpu-m32r.c \
+	cpu-m6809.c \
 	cpu-m68hc11.c \
 	cpu-m68hc12.c \
 	cpu-m68k.c \
@@ -1501,6 +1503,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m10300.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m32c.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m32r.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m6809.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m68hc11.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m68hc12.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-m68k.Plo@am__quote@

@@ -128,6 +128,7 @@ ALL_MACHINES = \
 	cpu-m10300.lo \
 	cpu-m32c.lo \
 	cpu-m32r.lo \
+	cpu-m6809.lo \
 	cpu-m68hc11.lo \
 	cpu-m68hc12.lo \
 	cpu-m68k.lo \
@@ -211,6 +212,7 @@ ALL_MACHINES_CFILES = \
 	cpu-m10300.c \
 	cpu-m32c.c \
 	cpu-m32r.c \
+	cpu-m6809.c \
 	cpu-m68hc11.c \
 	cpu-m68hc12.c \
 	cpu-m68k.c \

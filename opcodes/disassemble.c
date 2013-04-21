@@ -61,6 +61,7 @@
 #define ARCH_lm32
 #define ARCH_m32c
 #define ARCH_m32r
+#define ARCH_m6809
 #define ARCH_m68hc11
 #define ARCH_m68hc12
 #define ARCH_m68k
@@ -252,6 +253,11 @@ disassembler (enum bfd_architecture a,
 #ifdef ARCH_m32r
     case bfd_arch_m32r:
       disassemble = print_insn_m32r;
+      break;
+#endif
+#ifdef ARCH_m6809
+    case bfd_arch_m6809:
+      disassemble = print_insn_m6809;
       break;
 #endif
 #if defined(ARCH_m68hc11) || defined(ARCH_m68hc12) \

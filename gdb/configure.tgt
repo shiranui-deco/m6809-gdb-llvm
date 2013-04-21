@@ -388,6 +388,12 @@ m32r*-*-*)
 	gdb_target_obs="m32r-tdep.o"
 	;;
 
+m6809*-*-*)
+	# Target: Motorola 6809 processor
+	gdb_target_obs="m6809-tdep.o"
+	#gdb_sim=../sim/m6809/libsim.a
+	;;
+
 m68hc11*-*-*|m6811*-*-*)
 	# Target: Motorola 68HC11 processor
 	gdb_target_obs="m68hc11-tdep.o"
