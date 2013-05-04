@@ -105,7 +105,6 @@ print_stack (struct disassemble_info *info, char *altstack, unsigned arg)
   arg &= 0xff;
   if (arg == 0)
     return;
-  (*info->fprintf_func) (info->stream, "\t");
   for (b = 0; b < 8; b++)
     {
       if (arg & (1 << b))
