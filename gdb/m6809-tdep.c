@@ -193,6 +193,7 @@ m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
     case HARD_CC_REGNUM:
     case HARD_DP_REGNUM:
     case HARD_PC_REGNUM:
+    case HARD_MD_REGNUM:
       rval = get_frame_register_unsigned (frame, regno);
       break;
     default:
@@ -350,6 +351,9 @@ m6809_register_type (struct gdbarch *gdbarch, int reg_nr)
     case HARD_A_REGNUM:
     case HARD_B_REGNUM:
     case HARD_DP_REGNUM:
+    case HARD_MD_REGNUM:
+    case HARD_E_REGNUM:
+    case HARD_F_REGNUM:
       return builtin_type (gdbarch)->builtin_uint8;
 
     default:
@@ -408,7 +412,9 @@ m6809_register_reggroup_p (struct gdbarch *gdbarch, int regnum,
 	|| regnum == HARD_B_REGNUM || regnum == HARD_DP_REGNUM
 	|| regnum == HARD_X_REGNUM || regnum == HARD_Y_REGNUM
 	|| regnum == HARD_U_REGNUM || regnum == HARD_S_REGNUM
-	|| regnum == HARD_PC_REGNUM;
+	|| regnum == HARD_PC_REGNUM
+	|| regnum == HARD_MD_REGNUM || regnum == HARD_E_REGNUM
+	|| regnum == HARD_F_REGNUM || regnum == HARD_V_REGNUM;
     }
   return default_register_reggroup_p (gdbarch, regnum, group);
 }
