@@ -1,5 +1,5 @@
 /* BFD support for the Motorola 6809 processor
-   Copyright 2013 Free Software Foundation, Inc.
+   Copyright (C) 2013-2024 Free Software Foundation, Inc.
 
    This file is part of BFD, the Binary File Descriptor library.
 
@@ -22,18 +22,20 @@
 #include "bfd.h"
 #include "libbfd.h"
 
-const bfd_arch_info_type bfd_m6809_arch = {
-  16,				/* 16 bits in a word */
-  16,				/* 16 bits in an address */
-  8,				/* 8 bits in a byte */
+const bfd_arch_info_type bfd_m6809_arch =
+{
+  16,	/* Bits in a word.  */
+  16,	/* Bits in an address.  */
+  8,	/* Bits in a byte.  */
   bfd_arch_m6809,
   0,
   "m6809",
   "m6809",
-  4,				/* section alignment power */
-  TRUE,
+  4, /* Section alignment power.  */
+  true,
   bfd_default_compatible,
   bfd_default_scan,
   bfd_arch_default_fill,
-  0,
+  NULL,
+  0 /* Maximum offset of a reloc from the start of an insn.  */
 };
