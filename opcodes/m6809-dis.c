@@ -24,7 +24,7 @@
 #include <stdio.h>
 
 #include "opcode/m6809.h"
-#include "dis-asm.h"
+#include "disassemble.h"
 
 #define FMT_PAGE2       M6809_FMT_PAGE2
 #define FMT_PAGE3       M6809_FMT_PAGE3
