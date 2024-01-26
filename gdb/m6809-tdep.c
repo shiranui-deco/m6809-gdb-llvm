@@ -44,7 +44,7 @@
 #include "target.h"
 #include "opcode/m6809.h"
 /* #include "elf/m6809.h" */
-/* #include "elf-bfd.h" */
+#include "elf-bfd.h"
 
 /* Register numbers of various important registers.  */
 
@@ -99,15 +99,9 @@ m6809_register_name (struct gdbarch *gdbarch, int reg_nr)
   return m6809_register_names[reg_nr];
 }
 
-static const unsigned char *
-m6809_breakpoint_from_pc (struct gdbarch *gdbarch, CORE_ADDR *pcptr,
-			  int *lenptr)
-{
-  static unsigned char breakpoint[] = { 0x0 };
+constexpr gdb_byte m6809_break_insn[] = {0x0};
 
-  *lenptr = sizeof (breakpoint);
-  return breakpoint;
-}
+typedef BP_MANIPULATION (m6809_break_insn) m6809_breakpoint;
 
 /* 6809 prologue analysis (none).  */
 
@@ -398,7 +392,7 @@ m6809_add_reggroups (struct gdbarch *gdbarch)
 
 static int
 m6809_register_reggroup_p (struct gdbarch *gdbarch, int regnum,
-			   struct reggroup *group)
+			   const struct reggroup *group)
 {
   /* We must save the real hard register as well as gcc
      soft registers including the frame pointer.  */
@@ -480,8 +474,11 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   //set_gdbarch_return_value(gdbarch, m6809_return_value);
   set_gdbarch_skip_prologue (gdbarch, m6809_skip_prologue);
   set_gdbarch_inner_than (gdbarch, core_addr_lessthan);
-  set_gdbarch_breakpoint_from_pc (gdbarch, m6809_breakpoint_from_pc);
-  set_gdbarch_print_insn (gdbarch, gdb_print_insn_m6809);
+  set_gdbarch_breakpoint_kind_from_pc (gdbarch,
+				  m6809_breakpoint::kind_from_pc);
+  set_gdbarch_sw_breakpoint_from_kind (gdbarch,
+				  m6809_breakpoint::bp_from_kind);
+  //set_gdbarch_print_insn (gdbarch, gdb_print_insn_m6809);
 
   m6809_add_reggroups (gdbarch);
   set_gdbarch_register_reggroup_p (gdbarch, m6809_register_reggroup_p);
@@ -514,8 +511,8 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
 extern initialize_file_ftype _initialize_m6809_tdep;
 
 void
-_initialize_m6809_tdep (void)
+_initialize_m6809_tdep ()
 {
-  register_gdbarch_init (bfd_arch_m6809, m6809_gdbarch_init);
+  gdbarch_register (bfd_arch_m6809, m6809_gdbarch_init);
   m6809_init_reggroups ();
 }
