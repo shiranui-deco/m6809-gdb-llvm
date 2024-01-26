@@ -118,7 +118,7 @@ m6809_skip_prologue (struct gdbarch *gdbarch, CORE_ADDR pc)
 }
 
 static CORE_ADDR
-m6809_unwind_pc (struct gdbarch *gdbarch, struct frame_info *next_frame)
+m6809_unwind_pc (struct gdbarch *gdbarch, frame_info_ptr next_frame)
 {
   ULONGEST pc;
 
@@ -130,20 +130,21 @@ m6809_unwind_pc (struct gdbarch *gdbarch, struct frame_info *next_frame)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 static void
-m6809_frame_this_id (struct frame_info *this_frame,
+m6809_frame_this_id (frame_info_ptr this_frame,
 		     void **this_prologue_cache, struct frame_id *this_id)
 {
   *this_id = outer_frame_id;
 }
 
 static struct value *
-m6809_frame_prev_register (struct frame_info *this_frame,
+m6809_frame_prev_register (frame_info_ptr this_frame,
 			   void **this_prologue_cache, int regnum)
 {
   return frame_unwind_got_optimized (this_frame, regnum);
 }
 
 static const struct frame_unwind m6809_frame_unwind = {
+  "m6809 prologue",
   NORMAL_FRAME,
   default_frame_unwind_stop_reason,
   m6809_frame_this_id,
@@ -153,13 +154,13 @@ static const struct frame_unwind m6809_frame_unwind = {
 };
 
 static CORE_ADDR
-m6809_frame_base_address (struct frame_info *this_frame, void **this_cache)
+m6809_frame_base_address (frame_info_ptr this_frame, void **this_cache)
 {
   return 0;
 }
 
 static CORE_ADDR
-m6809_frame_args_address (struct frame_info *this_frame, void **this_cache)
+m6809_frame_args_address (frame_info_ptr this_frame, void **this_cache)
 {
   return 0;
 }
@@ -172,7 +173,7 @@ static const struct frame_base m6809_frame_base = {
 };
 
 static CORE_ADDR
-m6809_unwind_sp (struct gdbarch *gdbarch, struct frame_info *next_frame)
+m6809_unwind_sp (struct gdbarch *gdbarch, frame_info_ptr next_frame)
 {
   ULONGEST sp;
   sp = frame_unwind_register_unsigned (next_frame, HARD_S_REGNUM);
@@ -185,7 +186,7 @@ m6809_unwind_sp (struct gdbarch *gdbarch, struct frame_info *next_frame)
 
 static void
 m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
-		      struct frame_info *frame, int regno)
+		      frame_info_ptr frame, int regno)
 {
   LONGEST rval;
 
@@ -280,7 +281,7 @@ m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
 /* Same as 'info reg' but prints the registers in a different way.  */
 static void
 m6809_print_registers_info (struct gdbarch *gdbarch, struct ui_file *file,
-			    struct frame_info *frame, int regno, int cpregs)
+			    frame_info_ptr frame, int regno, int cpregs)
 {
   if (regno >= 0)
     {
