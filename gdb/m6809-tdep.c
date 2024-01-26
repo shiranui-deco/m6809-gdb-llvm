@@ -213,10 +213,10 @@ m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
     case HARD_MD_REGNUM:
     case HARD_E_REGNUM:
     case HARD_F_REGNUM:
-      fprintf_filtered (file, "0x%02x   ", (unsigned) rval & 0xff);
+      gdb_printf (file, "0x%02x   ", (unsigned) rval & 0xff);
       break;
     default:
-      fprintf_filtered (file, "0x%04x ", (unsigned) rval & 0xffff);
+      gdb_printf (file, "0x%04x ", (unsigned) rval & 0xffff);
       break;
     }
 
@@ -230,7 +230,7 @@ m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
       /* CC register */
       int C, Z, N, V;
 
-      fprintf_filtered (file, "%c%c%c%c%c%c%c%c   ",
+      gdb_printf (file, "%c%c%c%c%c%c%c%c   ",
 			(rval & M6809_CC_E) ? 'E' : '-',
 			(rval & M6809_CC_F) ? 'F' : '-',
 			(rval & M6809_CC_H) ? 'H' : '-',
@@ -246,31 +246,31 @@ m6809_print_register (struct gdbarch *gdbarch, struct ui_file *file,
 
       /* Print flags.  */
       if ((C | Z) == 0)
-	fprintf_filtered (file, "u> ");
+	gdb_printf (file, "u> ");
       else if ((C | Z) == 1)
-	fprintf_filtered (file, "u<= ");
+	gdb_printf (file, "u<= ");
       else if (C == 0)
-	fprintf_filtered (file, "u< ");
+	gdb_printf (file, "u< ");
 
       if (Z == 0)
-	fprintf_filtered (file, "!= ");
+	gdb_printf (file, "!= ");
       else
-	fprintf_filtered (file, "== ");
+	gdb_printf (file, "== ");
 
       if ((N ^ V) == 0)
-	fprintf_filtered (file, ">= ");
+	gdb_printf (file, ">= ");
       else
-	fprintf_filtered (file, "< ");
+	gdb_printf (file, "< ");
 
       if ((Z | (N ^ V)) == 0)
-	fprintf_filtered (file, "> ");
+	gdb_printf (file, "> ");
       else
-	fprintf_filtered (file, "<= ");
+	gdb_printf (file, "<= ");
     }
 
   if (regno == HARD_MD_REGNUM)
     {
-      fprintf_filtered (file, "%s %s %s %s ",
+      gdb_printf (file, "%s %s %s %s ",
 			(rval & H6309_MD_D0) ? "D0" : "--",
 			(rval & H6309_MD_IL) ? "IL" : "--",
 			(rval & H6309_MD_FM) ? "FM" : "--",
@@ -290,53 +290,53 @@ m6809_print_registers_info (struct gdbarch *gdbarch, struct ui_file *file,
       if (!name || !*name)
 	return;
 
-      fprintf_filtered (file, "%-10s ", name);
+      gdb_printf (file, "%-10s ", name);
       m6809_print_register (gdbarch, file, frame, regno);
-      fprintf_filtered (file, "\n");
+      gdb_printf (file, "\n");
     }
   else
     {
 
-      fprintf_filtered (file, "PC=");
+      gdb_printf (file, "PC=");
       m6809_print_register (gdbarch, file, frame, HARD_PC_REGNUM);
 
-      fprintf_filtered (file, "\n S=");
+      gdb_printf (file, "\n S=");
       m6809_print_register (gdbarch, file, frame, HARD_S_REGNUM);
 
-      fprintf_filtered (file, "\n U=");
+      gdb_printf (file, "\n U=");
       m6809_print_register (gdbarch, file, frame, HARD_U_REGNUM);
 
-      fprintf_filtered (file, "\n Y=");
+      gdb_printf (file, "\n Y=");
       m6809_print_register (gdbarch, file, frame, HARD_Y_REGNUM);
 
-      fprintf_filtered (file, "\n X=");
+      gdb_printf (file, "\n X=");
       m6809_print_register (gdbarch, file, frame, HARD_X_REGNUM);
 
-      fprintf_filtered (file, "\nDP=");
+      gdb_printf (file, "\nDP=");
       m6809_print_register (gdbarch, file, frame, HARD_DP_REGNUM);
 
-      fprintf_filtered (file, "\n B=");
+      gdb_printf (file, "\n B=");
       m6809_print_register (gdbarch, file, frame, HARD_B_REGNUM);
 
-      fprintf_filtered (file, "\n A=");
+      gdb_printf (file, "\n A=");
       m6809_print_register (gdbarch, file, frame, HARD_A_REGNUM);
 
-      fprintf_filtered (file, "\nCC=");
+      gdb_printf (file, "\nCC=");
       m6809_print_register (gdbarch, file, frame, HARD_CC_REGNUM);
 
-      fprintf_filtered (file, "\n V=");
+      gdb_printf (file, "\n V=");
       m6809_print_register (gdbarch, file, frame, HARD_V_REGNUM);
 
-      fprintf_filtered (file, "\n F=");
+      gdb_printf (file, "\n F=");
       m6809_print_register (gdbarch, file, frame, HARD_F_REGNUM);
 
-      fprintf_filtered (file, "\n E=");
+      gdb_printf (file, "\n E=");
       m6809_print_register (gdbarch, file, frame, HARD_E_REGNUM);
 
-      fprintf_filtered (file, "\nMD=");
+      gdb_printf (file, "\nMD=");
       m6809_print_register (gdbarch, file, frame, HARD_MD_REGNUM);
 
-      fprintf_filtered (file, "\n");
+      gdb_printf (file, "\n");
 
     }
 }
