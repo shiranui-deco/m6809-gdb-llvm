@@ -65,18 +65,34 @@
 #define HARD_F_REGNUM   11
 #define HARD_V_REGNUM   12
 
-#define M6809_LAST_HARD_REG (12)
+#define HARD_D_REGNUM   13
 
-#define M6809_NUM_REGS        (13)
+#define M6809_LAST_HARD_REG (13)
+
+#define M6809_NUM_REGS        (14)
 #define M6809_NUM_PSEUDO_REGS (0)
 #define M6809_ALL_REGS        (M6809_NUM_REGS+M6809_NUM_PSEUDO_REGS)
 
 #define M6809_REG_SIZE    (2)
 
-struct gdbarch_tdep
-{
-  int dunno;
-};
+struct insn_sequence;
+struct m6809_gdbarch_tdep : gdbarch_tdep_base
+  {
+    /* Stack pointer correction value.  For 6809, the stack
+       pointer points to the last value pushed.  No offset is necessary.  */
+    int stack_correction = 0;
+
+    /* Description of instructions in the prologue.  */
+    struct insn_sequence *prologue = nullptr;
+
+    /* True if the page memory bank register is available
+       and must be used.  */
+    int use_page_register = 0;
+
+    /* ELF flags for ABI.  */
+    int elf_flags = 0;
+  };
+
 
 /*
  * Table of registers for 6809.  Also includes the additional registers in the
@@ -357,37 +373,103 @@ m6809_register_type (struct gdbarch *gdbarch, int reg_nr)
     }
 }
 
-static int
-gdb_print_insn_m6809 (bfd_vma memaddr, disassemble_info * info)
+static void
+m6809_store_return_value (struct type *type, struct regcache *regcache,
+                            const gdb_byte *valbuf)
 {
-  //  if (info->arch == bfd_arch_m6809)
-  return print_insn_m6809 (memaddr, info);
+  int len;
+
+  len = type->length ();
+
+  /* First argument is passed in D and X registers.  */
+  if (len <= 2)
+    regcache->raw_write_part (HARD_D_REGNUM, 2 - len, len, valbuf);
+  else if (len <= 4)
+    {
+      regcache->raw_write_part (HARD_X_REGNUM, 4 - len, len - 2, valbuf);
+      regcache->raw_write (HARD_D_REGNUM, valbuf + (len - 2));
+    }
+  else
+    error (_("return of value > 4 is not supported."));
 }
+
+/* Given a return value in `regcache' with a type `type',
+   extract and copy its value into `valbuf'.  */
+
+static void
+m6809_extract_return_value (struct type *type, struct regcache *regcache,
+			      void *valbuf)
+{
+  gdb_byte buf[M6809_REG_SIZE];
+
+  regcache->raw_read (HARD_D_REGNUM, buf);
+  switch (type->length ())
+    {
+    case 1:
+      memcpy (valbuf, buf + 1, 1);
+      break;
+
+    case 2:
+      memcpy (valbuf, buf, 2);
+      break;
+
+    case 3:
+      memcpy ((char*) valbuf + 1, buf, 2);
+      regcache->raw_read (HARD_X_REGNUM, buf);
+      memcpy (valbuf, buf + 1, 1);
+      break;
+
+    case 4:
+      memcpy ((char*) valbuf + 2, buf, 2);
+      regcache->raw_read (HARD_X_REGNUM, buf);
+      memcpy (valbuf, buf, 2);
+      break;
+
+    default:
+      error (_("bad size for return value"));
+    }
+}
+
+static enum return_value_convention
+m6809_return_value (struct gdbarch *gdbarch, struct value *function,
+		      struct type *valtype, struct regcache *regcache,
+		      gdb_byte *readbuf, const gdb_byte *writebuf)
+{
+  if (valtype->code () == TYPE_CODE_STRUCT
+      || valtype->code () == TYPE_CODE_UNION
+      || valtype->code () == TYPE_CODE_ARRAY
+      || valtype->length () > 4)
+    return RETURN_VALUE_STRUCT_CONVENTION;
+  else
+    {
+      if (readbuf != NULL)
+        m6809_extract_return_value (valtype, regcache, readbuf);
+      if (writebuf != NULL)
+        m6809_store_return_value (valtype, regcache, writebuf);
+      return RETURN_VALUE_REGISTER_CONVENTION;
+    }
+}
+
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 /* 6809 register groups.
    Identify real hard registers and (not) soft registers used by gcc.  */
 
-static struct reggroup *m6809_hard_reggroup;
+static const reggroup *m6809_hard_reggroup;
+static const reggroup *m6809_soft_reggroup;
 
 static void
 m6809_init_reggroups (void)
 {
   m6809_hard_reggroup = reggroup_new ("hard", USER_REGGROUP);
+  m6809_soft_reggroup = reggroup_new ("soft", USER_REGGROUP);
 }
 
 static void
 m6809_add_reggroups (struct gdbarch *gdbarch)
 {
   reggroup_add (gdbarch, m6809_hard_reggroup);
-  reggroup_add (gdbarch, general_reggroup);
-  reggroup_add (gdbarch, float_reggroup);
-  reggroup_add (gdbarch, all_reggroup);
-  reggroup_add (gdbarch, save_reggroup);
-  reggroup_add (gdbarch, restore_reggroup);
-  reggroup_add (gdbarch, vector_reggroup);
-  reggroup_add (gdbarch, system_reggroup);
 }
 
 static int
@@ -420,12 +502,35 @@ m6809_register_reggroup_p (struct gdbarch *gdbarch, int regnum,
 static struct gdbarch *
 m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
 {
-  struct gdbarch *gdbarch;
-  struct gdbarch_tdep *tdep;
+  int elf_flags;
+
+  /* Extract the elf_flags if available.  */
+  if (info.abfd != NULL
+      && bfd_get_flavour (info.abfd) == bfd_target_elf_flavour)
+    elf_flags = elf_elfheader (info.abfd)->e_flags;
+  else
+    elf_flags = 0;
+
+  /* Try to find a pre-existing architecture.  */
+  for (arches = gdbarch_list_lookup_by_info (arches, &info);
+       arches != NULL;
+       arches = gdbarch_list_lookup_by_info (arches->next, &info))
+    {
+      m6809_gdbarch_tdep *tdep
+        = gdbarch_tdep<m6809_gdbarch_tdep> (arches->gdbarch);
+
+      if (tdep->elf_flags != elf_flags)
+        continue;
+
+      return arches->gdbarch;
+    }
 
   /* Need a new architecture.  Fill in a target specific vector.  */
-  tdep = (struct gdbarch_tdep *) xmalloc (sizeof (struct gdbarch_tdep));
-  gdbarch = gdbarch_alloc (&info, tdep);
+  gdbarch *gdbarch
+    = gdbarch_alloc (&info, gdbarch_tdep_up (new m6809_gdbarch_tdep));
+  m6809_gdbarch_tdep *tdep = gdbarch_tdep<m6809_gdbarch_tdep> (gdbarch);
+
+  tdep->elf_flags = elf_flags;
 
   switch (info.bfd_arch_info->arch)
     {
@@ -471,7 +576,7 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
 
   //set_gdbarch_push_dummy_call(gdbarch, m6809_push_dummy_call);
 
-  //set_gdbarch_return_value(gdbarch, m6809_return_value);
+  set_gdbarch_return_value(gdbarch, m6809_return_value);
   set_gdbarch_skip_prologue (gdbarch, m6809_skip_prologue);
   set_gdbarch_inner_than (gdbarch, core_addr_lessthan);
   set_gdbarch_breakpoint_kind_from_pc (gdbarch,
