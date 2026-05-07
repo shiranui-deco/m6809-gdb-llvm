@@ -115,7 +115,7 @@ m6809_register_name (struct gdbarch *gdbarch, int reg_nr)
   return m6809_register_names[reg_nr];
 }
 
-constexpr gdb_byte m6809_break_insn[] = {0x0};
+constexpr gdb_byte *m6809_break_insn = NULL;
 
 typedef BP_MANIPULATION (m6809_break_insn) m6809_breakpoint;
 
