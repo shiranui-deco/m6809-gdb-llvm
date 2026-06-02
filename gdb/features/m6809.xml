@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<!DOCTYPE target SYSTEM "gdb-target.dtd">
+<target>
+  <architecture>m6809</architecture>
+  <xi:include href="m6809-core.xml"/>
+</target>

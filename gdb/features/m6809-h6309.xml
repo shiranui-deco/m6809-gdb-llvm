@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE feature SYSTEM "gdb-target.dtd">
+<feature name="org.gnu.gdb.m6809.h6309">
+  <flags id="md_flags" size="1">
+    <field name="NM" start="0" end="0"/>
+    <field name="FM" start="1" end="1"/>
+    <field name="IL" start="6" end="6"/>
+    <field name="D0" start="7" end="7"/>
+  </flags>
+  <reg name="md" bitsize="8" type="md_flags" regnum="9"/>
+  <reg name="e" bitsize="8" type="uint8"/>
+  <reg name="f" bitsize="8" type="uint8"/>
+  <reg name="v" bitsize="16" type="uint16"/>
+</feature>
