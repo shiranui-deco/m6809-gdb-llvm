@@ -1496,6 +1496,10 @@ enum bfd_architecture
   bfd_arch_d30v,      /* Mitsubishi D30V.  */
   bfd_arch_dlx,       /* DLX.  */
   bfd_arch_m6809,     /* Motorola 6809.    */
+/* Motorola MC6809.  */
+#define bfd_mach_m6809         0
+/* Hitachi HD6309.  */
+#define bfd_mach_h6309         1
   bfd_arch_m68hc11,   /* Motorola 68HC11.  */
   bfd_arch_m68hc12,   /* Motorola 68HC12.  */
 #define bfd_mach_m6812_default 0
