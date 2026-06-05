@@ -292,11 +292,7 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   return gdbarch;
 }
 
-/* -Wmissing-prototypes */
-extern initialize_file_ftype _initialize_m6809_tdep;
-
-void
-_initialize_m6809_tdep ()
+INIT_GDB_FILE (m6809_tdep)
 {
   gdbarch_register (bfd_arch_m6809, m6809_gdbarch_init);
   initialize_tdesc_m6809 ();
