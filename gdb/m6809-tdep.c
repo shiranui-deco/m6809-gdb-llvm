@@ -134,9 +134,10 @@ m6809_frame_prev_register (const frame_info_ptr &this_frame,
   return frame_unwind_got_optimized (this_frame, regnum);
 }
 
-static const struct frame_unwind m6809_frame_unwind = {
+static const struct frame_unwind_legacy m6809_frame_unwind = {
   "m6809 prologue",
   NORMAL_FRAME,
+  FRAME_UNWIND_ARCH,
   default_frame_unwind_stop_reason,
   m6809_frame_this_id,
   m6809_frame_prev_register,
