@@ -266,6 +266,7 @@ DESCRIPTION
 .#define bfd_mach_d10v_ts3	3
 .  bfd_arch_d30v,      {* Mitsubishi D30V.  *}
 .  bfd_arch_dlx,       {* DLX.  *}
+.  bfd_arch_m6801,     {* Motorola 6801.    *}
 .  bfd_arch_m6809,     {* Motorola 6809.    *}
 .{* Motorola MC6809.  *}
 .#define bfd_mach_m6809		0
@@ -662,6 +663,7 @@ extern const bfd_arch_info_type bfd_lm32_arch;
 extern const bfd_arch_info_type bfd_loongarch_arch;
 extern const bfd_arch_info_type bfd_m32c_arch;
 extern const bfd_arch_info_type bfd_m32r_arch;
+extern const bfd_arch_info_type bfd_m6801_arch;
 extern const bfd_arch_info_type bfd_m6809_arch;
 extern const bfd_arch_info_type bfd_m68hc11_arch;
 extern const bfd_arch_info_type bfd_m68hc12_arch;
@@ -751,6 +753,7 @@ static const bfd_arch_info_type * const bfd_archures_list[] =
     &bfd_loongarch_arch,
     &bfd_m32c_arch,
     &bfd_m32r_arch,
+    &bfd_m6801_arch,
     &bfd_m6809_arch,
     &bfd_m68hc11_arch,
     &bfd_m68hc12_arch,

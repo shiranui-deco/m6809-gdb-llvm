@@ -102,6 +102,8 @@ OUTPUTS = $(patsubst %,$(outdir)/%.dat,$(WHICH))
 XMLTOC = \
 	alpha.xml \
 	h6309.xml \
+	m6801.xml \
+	m6803.xml \
 	m6809.xml \
 	microblaze-with-stack-protect.xml \
 	microblaze.xml \
