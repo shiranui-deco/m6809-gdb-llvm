@@ -20,6 +20,7 @@
    You should have received a copy of the GNU General Public License
    along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
+/* Modified shiranui.deco for LLVM-MC6809 DWARF frame unwinding support (2026).  */
 
 #include "extract-store-integer.h"
 #include "frame.h"
@@ -45,6 +46,13 @@
 #include "target-descriptions.h"
 #include "features/m6809.c"
 #include "features/h6309.c"
+
+// modify shiranui_deco
+#define USE_LLVM_MC6809
+#ifndef USE_LLVM_MC6809
+#else
+#include "dwarf2/frame.h"
+#endif
 
 /* Register numbers.  */
 
@@ -110,6 +118,8 @@ constexpr gdb_byte *m6809_break_insn = NULL;
 
 typedef BP_MANIPULATION (m6809_break_insn) m6809_breakpoint;
 
+// modify shiranui_deco
+#ifndef USE_LLVM_MC6809
 /* 6809 prologue analysis (none).  */
 
 static CORE_ADDR
@@ -144,6 +154,192 @@ static const struct frame_unwind_legacy m6809_frame_unwind = {
   NULL,
   default_frame_sniffer
 };
+#else
+/* Map LLVM-MC6809 DWARF register numbers to GDB register numbers.  */
+
+static int
+m6809_dwarf2_reg_to_regnum (struct gdbarch *gdbarch, int regnum)
+{
+  switch (regnum)
+    {
+    case 0:
+      return M6809_X_REGNUM;
+    case 1:
+      return M6809_Y_REGNUM;
+    case 3:
+      return M6809_U_REGNUM;
+    case 4:
+      return M6809_S_REGNUM;
+    case 5:
+      return M6809_PC_REGNUM;
+    case 6:
+      return M6809_A_REGNUM;
+    case 7:
+      return M6809_B_REGNUM;
+    case 8:
+      return M6809_DP_REGNUM;
+    case 9:
+      return M6809_CC_REGNUM;
+    default:
+      return -1;
+    }
+}
+
+/* 6809 prologue analysis (skip PSHS / LEAS frame setup).  */
+
+static CORE_ADDR
+m6809_skip_prologue (struct gdbarch *gdbarch, CORE_ADDR pc)
+{
+  CORE_ADDR func_addr, func_end;
+  if (find_pc_partial_function (pc, NULL, &func_addr, &func_end))
+    {
+      CORE_ADDR sal_end = skip_prologue_using_sal (gdbarch, func_addr);
+      if (sal_end != 0)
+        return sal_end;
+    }
+  return pc;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+struct m6809_frame_cache
+{
+  CORE_ADDR base;
+  CORE_ADDR pc;
+  trad_frame_saved_reg *saved_regs;
+};
+
+#ifndef USE_LLVM_MC6809
+static struct m6809_frame_cache *
+m6809_alloc_frame_cache (void)
+{
+  auto *cache = frame_obstack_zalloc<struct m6809_frame_cache> ();
+  cache->saved_regs = trad_frame_alloc_saved_regs (frame_obstack_zalloc<trad_frame_saved_reg> (H6309_NUM_REGS));
+  return cache;
+}
+#else
+static struct m6809_frame_cache *
+m6809_alloc_frame_cache (const frame_info_ptr &this_frame)
+{
+  auto *cache = FRAME_OBSTACK_ZALLOC (struct m6809_frame_cache);
+  cache->saved_regs = trad_frame_alloc_saved_regs (this_frame);
+  return cache;
+}
+#endif
+
+static struct m6809_frame_cache *
+m6809_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
+{
+  if (*this_cache != NULL)
+    return (struct m6809_frame_cache *) *this_cache;
+
+#ifndef USE_LLVM_MC6809
+  struct m6809_frame_cache *cache = m6809_alloc_frame_cache ();
+#else
+  struct m6809_frame_cache *cache = m6809_alloc_frame_cache (this_frame);
+#endif
+  *this_cache = cache;
+
+  struct gdbarch *gdbarch = get_frame_arch (this_frame);
+  enum bfd_endian byte_order = gdbarch_byte_order (gdbarch);
+
+  cache->pc = get_frame_func (this_frame);
+  CORE_ADDR current_pc = get_frame_pc (this_frame);
+  CORE_ADDR sp = get_frame_register_unsigned (this_frame, M6809_S_REGNUM);
+
+  int frame_offset = 0;
+  int saved_u_offset = -1;
+
+  /* Scan simple LLVM prologue: PSHS <mask> (0x34) and LEAS <imm>,S (0x32).  */
+  CORE_ADDR scan = cache->pc;
+  while (scan < current_pc && scan < cache->pc + 16)
+    {
+      gdb_byte op = read_memory_unsigned_integer (scan, 1, byte_order);
+      if (op == 0x34) /* PSHS */
+        {
+          gdb_byte mask = read_memory_unsigned_integer (scan + 1, 1, byte_order);
+          int pushed = 0;
+          if (mask & 0x80) pushed += 2; /* PC */
+          if (mask & 0x40)              /* U */
+            {
+              saved_u_offset = pushed;
+              pushed += 2;
+            }
+          if (mask & 0x20) pushed += 2; /* Y */
+          if (mask & 0x10) pushed += 2; /* X */
+          if (mask & 0x08) pushed += 1; /* DP */
+          if (mask & 0x04) pushed += 1; /* B */
+          if (mask & 0x02) pushed += 1; /* A */
+          if (mask & 0x01) pushed += 1; /* CC */
+          frame_offset += pushed;
+          scan += 2;
+        }
+      else if (op == 0x32) /* LEAS indexed */
+        {
+          gdb_byte post = read_memory_unsigned_integer (scan + 1, 1, byte_order);
+          /* 5-bit offset with S base: 011nnnnn (0x60..0x7f) */
+          if ((post & 0xe0) == 0x60)
+            {
+              int off5 = post & 0x1f;
+              if (off5 & 0x10)
+                off5 |= ~0x1f;
+              frame_offset -= off5;
+              scan += 2;
+            }
+          else if (post == 0xe8) /* 8-bit offset with S base */
+            {
+              int off8 = (int8_t) read_memory_unsigned_integer (scan + 2, 1, byte_order);
+              frame_offset -= off8;
+              scan += 3;
+            }
+          else
+            break;
+        }
+      else
+        break;
+    }
+
+  /* CFA is SP at function entry (pointing to 2-byte return PC).  */
+  cache->base = (sp + frame_offset) & 0xffff;
+  cache->saved_regs[M6809_PC_REGNUM].set_addr (cache->base);
+  if (saved_u_offset >= 0)
+    cache->saved_regs[M6809_U_REGNUM].set_addr ((sp + saved_u_offset) & 0xffff);
+  cache->saved_regs[M6809_S_REGNUM].set_value ((cache->base + 2) & 0xffff);
+
+  return cache;
+}
+
+static void
+m6809_frame_this_id (const frame_info_ptr &this_frame,
+                     void **this_prologue_cache, struct frame_id *this_id)
+{
+  struct m6809_frame_cache *cache = m6809_frame_cache (this_frame, this_prologue_cache);
+  if (cache->base == 0 || cache->pc == 0)
+    *this_id = outer_frame_id;
+  else
+    *this_id = frame_id_build (cache->base, cache->pc);
+}
+
+static struct value *
+m6809_frame_prev_register (const frame_info_ptr &this_frame,
+                           void **this_prologue_cache, int regnum)
+{
+  struct m6809_frame_cache *cache = m6809_frame_cache (this_frame, this_prologue_cache);
+  return trad_frame_get_prev_register (this_frame, cache->saved_regs, regnum);
+}
+
+static const struct frame_unwind_legacy m6809_frame_unwind = {
+  "m6809 prologue",
+  NORMAL_FRAME,
+  FRAME_UNWIND_ARCH,
+  default_frame_unwind_stop_reason,
+  m6809_frame_this_id,
+  m6809_frame_prev_register,
+  NULL,
+  default_frame_sniffer
+};
+
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -284,6 +480,12 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   set_gdbarch_inner_than (gdbarch, core_addr_lessthan);
   set_gdbarch_breakpoint_kind_from_pc (gdbarch, m6809_breakpoint::kind_from_pc);
   set_gdbarch_sw_breakpoint_from_kind (gdbarch, m6809_breakpoint::bp_from_kind);
+#ifndef USE_LLVM_MC6809
+#else
+  set_gdbarch_dwarf2_reg_to_regnum (gdbarch, m6809_dwarf2_reg_to_regnum);
+  dwarf2_append_unwinders (gdbarch);
+  frame_unwind_append_unwinder (gdbarch, &m6809_frame_unwind);
+#endif
   frame_unwind_append_unwinder (gdbarch, &m6809_frame_unwind);
 
   if (tdesc_data)
