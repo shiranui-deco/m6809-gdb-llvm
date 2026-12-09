@@ -3,7 +3,9 @@
 MC6809 / HD6309 target for GNU GDB (based on `m6809-17` by Ciaran Anscomb), extended with **DWARF CFI frame unwinding and register mapping support for `llvm-mc6809` (Clang/LLVM)**.
 
 ## Overview
-
+### Example: Source-Level Debugging in VS Code
+Debugging a C program compiled with `llvm-mc6809` on a Fujitsu FM77AV emulator via GDB remote stub. Local variables (`a`, `b`, `sum`), 6809 CPU registers, and call stack unwinding work natively in VS Code:
+<img width="1239" height="762" alt="clang" src="https://github.com/user-attachments/assets/52b86186-ae69-4744-a75d-8ad35bac720c" />
 The upstream `m6809-gdb` operates primarily as an assembly-level debugger without high-level call stack unwinding. This fork (`main` branch) adds target-dependent support in `gdb/m6809-tdep.c` so that C programs compiled with `llvm-mc6809` can be debugged at the source level:
 
 - **DWARF Register Mapping (`m6809_dwarf2_reg_to_regnum`)**: Maps `llvm-mc6809` DWARF register numbers (`r0`–`r9`) to GDB's MC6809 registers (`X, Y, U, S, PC, A, B, DP, CC`).
