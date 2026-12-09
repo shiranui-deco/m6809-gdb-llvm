@@ -36,3 +36,6 @@ make install-gdb
 ## License
 
 This project is licensed under the **GNU General Public License v3 (GPLv3)**, inherited from GNU GDB and Ciaran Anscomb's `m6809-gdb`. See `COPYING3` for details.
+
+## Note on Support
+This project was created primarily for my personal Fujitsu FM-7 development environment and is provided "as is". While I hope it is useful to other 6809 developers, please note that I have limited capacity to provide individual technical support. Bug reports and pull requests are welcome!
