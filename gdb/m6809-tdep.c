@@ -76,8 +76,19 @@ enum h6309_regnum
   H6309_E_REGNUM,
   H6309_F_REGNUM,
   H6309_V_REGNUM,
+  H6309_W_REGNUM,
+  H6309_Q_REGNUM,
   H6309_NUM_REGS
 };
+
+// modify shiranui_deco: Pseudo-registers (D = A:B)
+enum m6809_pseudo_regnum
+{
+  M6809_D_REGNUM = H6309_NUM_REGS,
+  M6809_TOTAL_REGS
+};
+
+#define M6809_NUM_PSEUDO_REGS (M6809_TOTAL_REGS - H6309_NUM_REGS)
 
 #define M6809_REG_SIZE  (2)
 
@@ -91,7 +102,9 @@ static const char *const m6809_reg_names[] = {
   // MC6809 registers
   "cc", "a", "b", "dp", "x", "y", "u", "s", "pc",
   // HD6309 registers
-  "md", "e", "f", "v"
+  "md", "e", "f", "v", "w", "q",
+  // Pseudo-registers
+  "d"
 };
 
 /* Return name of register at index reg_nr.  */
@@ -155,6 +168,40 @@ static const struct frame_unwind_legacy m6809_frame_unwind = {
   default_frame_sniffer
 };
 #else
+/* Read pseudo-register D (composed of A:B in big-endian).  */
+
+static enum register_status
+m6809_pseudo_register_read (struct gdbarch *gdbarch, readable_regcache *regcache,
+                            int regnum, gdb_byte *buf)
+{
+  if (regnum == gdbarch_num_regs (gdbarch))
+    {
+      enum register_status status;
+      status = regcache->raw_read (M6809_A_REGNUM, buf);
+      if (status != REG_VALID)
+        return status;
+      status = regcache->raw_read (M6809_B_REGNUM, buf + 1);
+      return status;
+    }
+  return REG_UNAVAILABLE;
+}
+
+/* Write pseudo-register D (composed of A:B in big-endian).  */
+
+static void
+m6809_pseudo_register_write (struct gdbarch *gdbarch,
+                             const frame_info_ptr &next_frame,
+                             int regnum, gdb::array_view<const gdb_byte> buf)
+{
+  if (regnum == gdbarch_num_regs (gdbarch))
+    {
+      put_frame_register_bytes (next_frame, M6809_A_REGNUM, 0,
+                                buf.slice (0, 1));
+      put_frame_register_bytes (next_frame, M6809_B_REGNUM, 0,
+                                buf.slice (1, 1));
+    }
+}
+
 /* Map LLVM-MC6809 DWARF register numbers to GDB register numbers.  */
 
 static int
@@ -163,8 +210,10 @@ m6809_dwarf2_reg_to_regnum (struct gdbarch *gdbarch, int regnum)
   switch (regnum)
     {
     case 0:
-      return M6809_X_REGNUM;
+      return gdbarch_num_regs (gdbarch); /* Pseudo-register D */
     case 1:
+      return M6809_X_REGNUM;
+    case 2:
       return M6809_Y_REGNUM;
     case 3:
       return M6809_U_REGNUM;
@@ -172,14 +221,14 @@ m6809_dwarf2_reg_to_regnum (struct gdbarch *gdbarch, int regnum)
       return M6809_S_REGNUM;
     case 5:
       return M6809_PC_REGNUM;
-    case 6:
-      return M6809_A_REGNUM;
-    case 7:
-      return M6809_B_REGNUM;
     case 8:
-      return M6809_DP_REGNUM;
+      return M6809_A_REGNUM;
     case 9:
+      return M6809_B_REGNUM;
+    case 10:
       return M6809_CC_REGNUM;
+    case 11:
+      return M6809_DP_REGNUM;
     default:
       return -1;
     }
@@ -404,6 +453,22 @@ m6809_return_value (struct gdbarch *gdbarch, struct value *function,
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+static const char *
+m6809_pseudo_register_name (struct gdbarch *gdbarch, int reg_nr)
+{
+  if (reg_nr == gdbarch_num_regs (gdbarch))
+    return "d";
+  return NULL;
+}
+
+static struct type *
+m6809_pseudo_register_type (struct gdbarch *gdbarch, int reg_nr)
+{
+  if (reg_nr == gdbarch_num_regs (gdbarch))
+    return builtin_type (gdbarch)->builtin_uint16;
+  return builtin_type (gdbarch)->builtin_void;
+}
+
 static struct gdbarch *
 m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
 {
@@ -482,6 +547,9 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   set_gdbarch_sw_breakpoint_from_kind (gdbarch, m6809_breakpoint::bp_from_kind);
 #ifndef USE_LLVM_MC6809
 #else
+  set_gdbarch_num_pseudo_regs (gdbarch, M6809_NUM_PSEUDO_REGS);             // add pseudo register num 
+  set_gdbarch_pseudo_register_read (gdbarch, m6809_pseudo_register_read);   // add pseudo register read
+  set_gdbarch_pseudo_register_write (gdbarch, m6809_pseudo_register_write); // add pseudo register write
   set_gdbarch_dwarf2_reg_to_regnum (gdbarch, m6809_dwarf2_reg_to_regnum);
   dwarf2_append_unwinders (gdbarch);
   frame_unwind_append_unwinder (gdbarch, &m6809_frame_unwind);
@@ -489,7 +557,11 @@ m6809_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   frame_unwind_append_unwinder (gdbarch, &m6809_frame_unwind);
 
   if (tdesc_data)
-    tdesc_use_registers (gdbarch, tdesc, std::move (tdesc_data));
+    {
+      set_tdesc_pseudo_register_name (gdbarch, m6809_pseudo_register_name);
+      set_tdesc_pseudo_register_type (gdbarch, m6809_pseudo_register_type);
+      tdesc_use_registers (gdbarch, tdesc, std::move (tdesc_data));
+    }
 
   return gdbarch;
 }
